@@ -51,8 +51,7 @@ if st.button("Analyze", type="primary") and code.strip():
         st.stop()
 
     st.write(result.get("summary", ""))
-    if result.get("cached"):
-        st.caption("Served from cache")
+    st.caption(f"Model: {result.get('model', '-')}" + (" · served from cache" if result.get("cached") else ""))
     for b in result.get("bugs", []):
         st.markdown(f"**Line {b.get('line')}** – {b.get('problem')}  \n➜ {b.get('fix')}")
     if result.get("optimizations"):
