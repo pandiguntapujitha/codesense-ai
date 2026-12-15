@@ -2,11 +2,13 @@
 
 An LLM-powered Python debugging and optimization assistant, built during the Python AI Dev internship at Algonex IT Solutions (June–August 2026).
 
+**Live app:** https://codesense-ai-pujitha.streamlit.app
+
 Paste or upload Python code and CodeSense AI will:
 
 1. **Check it statically** with Python's `ast` module: syntax errors, unused imports, bare `except`, mutable default arguments, `== None`, string concatenation in loops, triple-nested loops.
 2. **Run it safely** in a separate process with a timeout and capture any traceback.
-3. **Ask an LLM** (Llama 3.3 70B on Groq) for a structured JSON review: bugs, fixes, optimizations with before/after complexity, and corrected code. The prompt uses a role, a few-shot example and the static/runtime findings as context.
+3. **Ask an LLM** on Groq (GPT-OSS 120B, falling back to Llama models if needed) for a structured JSON review: bugs, fixes, optimizations with before/after complexity, and corrected code. The prompt uses a role, a few-shot example and the static/runtime findings as context.
 4. **Benchmark** the original against the suggested code with `timeit` and show the speed-up.
 5. **Scale to whole folders** with a parallel batch mode that writes a CSV report.
 
@@ -17,6 +19,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate   macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # then put your Groq API key in .env
+# (on Streamlit Community Cloud, add GROQ_API_KEY under App settings → Secrets)
 streamlit run app.py
 ```
 
