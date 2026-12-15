@@ -1,4 +1,4 @@
-from core.runner import run_code, compare
+from core.runner import run_code, compare, benchmark
 from core.llm_client import parse_json
 
 
@@ -24,3 +24,9 @@ def test_compare_speedup():
 
 def test_parse_json_with_fences():
     assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def test_benchmark_ignores_crashing_demo_code():
+    src = "def f(n):\n    return sum(range(n))\n\nprint(1/0)\n"
+    r = benchmark(src, "f(100)", repeat=2)
+    assert r["ok"] and r["ms_per_call"] > 0
