@@ -71,3 +71,5 @@ if st.button("Analyze", type="primary") and code.strip():
                 st.warning("Benchmark failed; check the benchmark call.")
     if result.get("notes"):
         st.info(result["notes"])
+    with st.expander("Raw model response (JSON)"):
+        st.json({k: v for k, v in result.items() if k not in ("cached",)})
