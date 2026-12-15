@@ -12,6 +12,33 @@ MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 CACHE_PATH = os.getenv("CODESENSE_CACHE", ".codesense_cache")
 
 
+def _find_key(d):
+    """Search Streamlit secrets (including nested sections) for GROQ_API_KEY."""
+    try:
+        items = d.items()
+    except Exception:
+        return None
+    for k, v in items:
+        if str(k).upper() == "GROQ_API_KEY" and isinstance(v, str):
+            return v.strip()
+        if not isinstance(v, str):
+            found = _find_key(v)
+            if found:
+                return found
+    return None
+
+
+def get_api_key():
+    key = os.getenv("GROQ_API_KEY")
+    if key:
+        return key.strip()
+    try:
+        import streamlit as st
+        return _find_key(st.secrets)
+    except Exception:
+        return None
+
+
 def _key(messages) -> str:
     return hashlib.sha256((MODEL + json.dumps(messages, sort_keys=True)).encode()).hexdigest()
 
@@ -32,7 +59,7 @@ def review(messages, max_retries: int = 4, use_cache: bool = True) -> dict:
                 return {**db[key], "cached": True}
 
     from groq import Groq, RateLimitError, APIConnectionError
-    api_key = os.getenv("GROQ_API_KEY")
+    api_key = get_api_key()
     if not api_key:
         raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.")
     client = Groq(api_key=api_key)
