@@ -25,15 +25,29 @@ def run_code(source: str, timeout: float = 5.0, stdin: str = "") -> dict:
     return result
 
 
-def benchmark(source: str, call: str, repeat: int = 5, number: int = 100, timeout: float = 30.0) -> dict:
-    """Time `call` (e.g. 'f(1000)') after executing `source`. Returns best per-call time in ms."""
-    harness = (source + "\n\nimport timeit as _t\n"
-               f"_r = min(_t.repeat({call!r}, globals=globals(), repeat={repeat}, number={number}))\n"
-               f"print(_r / {number} * 1000)\n")
+def benchmark(source: str, call: str, repeat: int = 3, timeout: float = 60.0) -> dict:
+    """Time `call` (e.g. 'f(1000)') after loading `source`. Returns best per-call time in ms.
+
+    The number of calls per measurement is chosen automatically (timeit.autorange),
+    so slow code is timed a few times and fast code many times.
+    """
+    # Load the user's functions; ignore errors from their top-level demo code
+    # (e.g. a print that crashes) so the function itself can still be timed.
+    harness = (f"_src = {source!r}\n"
+               "import contextlib as _c, io as _io\n"
+               "with _c.redirect_stdout(_io.StringIO()):\n"
+               "    try:\n        exec(compile(_src, '<code>', 'exec'), globals())\n"
+               "    except Exception:\n        pass\n"
+               "import timeit as _t\n"
+               f"_tm = _t.Timer({call!r}, globals=globals())\n"
+               "_n, _ = _tm.autorange()\n"
+               f"_best = min(_tm.repeat(repeat={repeat}, number=_n)) / _n\n"
+               "print('RESULT', _best * 1000)\n")
     out = run_code(harness, timeout=timeout)
-    if out["returncode"] != 0:
-        return {"ok": False, "error": out["stderr"].strip().splitlines()[-1:] or ["unknown error"]}
-    return {"ok": True, "ms_per_call": float(out["stdout"].strip().splitlines()[-1])}
+    lines = [l for l in out["stdout"].splitlines() if l.startswith("RESULT ")]
+    if out["returncode"] != 0 or not lines:
+        return {"ok": False, "error": (out["stderr"].strip().splitlines() or ["unknown error"])[-1:]}
+    return {"ok": True, "ms_per_call": float(lines[-1].split()[1])}
 
 
 def compare(original: str, optimized: str, call: str, **kw) -> dict:
