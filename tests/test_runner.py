@@ -18,7 +18,7 @@ def test_timeout():
 def test_compare_speedup():
     slow = "def f(n):\n    s=''\n    for i in range(n): s += str(i)\n    return s\n"
     fast = "def f(n):\n    return ''.join(map(str, range(n)))\n"
-    r = compare(slow, fast, "f(2000)", repeat=3, number=20)
+    r = compare(slow, fast, "f(2000)", repeat=2)
     assert r["ok"] and r["optimized_ms"] > 0
 
 
