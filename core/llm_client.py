@@ -8,7 +8,10 @@ import time
 from dotenv import load_dotenv
 
 load_dotenv()
-MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+# Tried in order; a model the account can't use is skipped.
+MODELS = [m for m in [os.getenv("GROQ_MODEL"), "openai/gpt-oss-120b",
+                      "llama-3.3-70b-versatile", "llama-3.1-8b-instant"] if m]
+MODEL = MODELS[0]
 CACHE_PATH = os.getenv("CODESENSE_CACHE", ".codesense_cache")
 
 
@@ -64,19 +67,35 @@ def review(messages, max_retries: int = 4, use_cache: bool = True) -> dict:
         raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.")
     client = Groq(api_key=api_key)
 
-    delay = 1.0
-    for attempt in range(max_retries):
-        try:
-            resp = client.chat.completions.create(model=MODEL, messages=messages, temperature=0.2,
-                                                  response_format={"type": "json_object"})
-            data = parse_json(resp.choices[0].message.content)
-            data["tokens"] = resp.usage.total_tokens if resp.usage else None
-            if use_cache:
-                with shelve.open(CACHE_PATH) as db:
-                    db[key] = data
-            return {**data, "cached": False}
-        except (RateLimitError, APIConnectionError):
-            if attempt == max_retries - 1:
-                raise
-            time.sleep(delay)
-            delay *= 2
+    from groq import NotFoundError, BadRequestError
+
+    def _call(model, json_mode):
+        kw = {"response_format": {"type": "json_object"}} if json_mode else {}
+        return client.chat.completions.create(model=model, messages=messages, temperature=0.2, **kw)
+
+    last_err = None
+    for model in MODELS:
+        delay = 1.0
+        for attempt in range(max_retries):
+            try:
+                try:
+                    resp = _call(model, True)
+                except BadRequestError:
+                    resp = _call(model, False)  # model without JSON mode: rely on the prompt
+                data = parse_json(resp.choices[0].message.content)
+                data["tokens"] = resp.usage.total_tokens if resp.usage else None
+                data["model"] = model
+                if use_cache:
+                    with shelve.open(CACHE_PATH) as db:
+                        db[key] = data
+                return {**data, "cached": False}
+            except NotFoundError as e:  # model not available to this account: try the next one
+                last_err = e
+                break
+            except (RateLimitError, APIConnectionError) as e:
+                last_err = e
+                if attempt == max_retries - 1:
+                    break
+                time.sleep(delay)
+                delay *= 2
+    raise RuntimeError(f"No Groq model could answer: {last_err}")
