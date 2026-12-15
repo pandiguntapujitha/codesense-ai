@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.venv/
+.codesense_cache*
+batch_report.csv
+.pytest_cache/
